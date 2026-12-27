@@ -1,0 +1,12 @@
+{
+  "name": "attelage",
+  "description": "Attelage: animated desktop companions for AI coding CLIs.",
+  "owner": { "name": "Kokou Akpo", "url": "https://github.com/akisch01" },
+  "plugins": [
+    {
+      "name": "attelage",
+      "source": "./",
+      "description": "Animated desktop companions that show what your AI coding CLIs are doing, and call you when they need you."
+    }
+  ]
+}

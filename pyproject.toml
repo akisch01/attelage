@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "attelage"
+dynamic = ["version"]
+description = "Animated desktop companions that show what your AI coding CLIs are doing, and call you when they need you."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT AND CC-BY-4.0" }
+authors = [{ name = "Kokou Akpo" }]
+keywords = ["claude-code", "codex", "gemini-cli", "opencode", "copilot-cli", "hooks", "desktop-pet", "pixel-art", "notifications"]
+classifiers = [
+  "Environment :: Console",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development",
+]
+
+[project.urls]
+Homepage = "https://github.com/akisch01/attelage"
+Issues = "https://github.com/akisch01/attelage/issues"
+Changelog = "https://github.com/akisch01/attelage/blob/main/CHANGELOG.md"
+
+[project.scripts]
+attelage = "attelage.cli:main"
+
+[tool.setuptools]
+packages = ["attelage"]
+
+[tool.setuptools.dynamic]
+version = { attr = "attelage.__version__" }
+
+[tool.setuptools.package-data]
+attelage = ["*.m", "*.js", "companions/*/*"]

@@ -1,0 +1,11 @@
+{
+  "title": {
+    "en": "Factory robot",
+    "fr": "Robot d'usine"
+  },
+  "author": "Kokou Akpo",
+  "license": "CC-BY-4.0",
+  "speed": {
+    "working": 95
+  }
+}

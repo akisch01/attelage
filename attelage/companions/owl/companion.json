@@ -1,0 +1,11 @@
+{
+  "title": {
+    "en": "Owl scribe",
+    "fr": "Hibou scribe"
+  },
+  "author": "Kokou Akpo",
+  "license": "CC-BY-4.0",
+  "speed": {
+    "working": 120
+  }
+}

@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Compile the macOS window without warnings
+        if: runner.os == 'macOS'
+        run: clang -Wall -Wextra -Wno-unused-parameter -Werror -fobjc-arc -framework Cocoa attelage/window_mac.m -o "$RUNNER_TEMP/window_mac"
+      - name: Virtual screen
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb
+          Xvfb :99 -screen 0 1280x800x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      - name: Install, open the window, check, uninstall
+        run: |
+          python run.py install --yes --agents claude,codex --companion cat
+          python run.py doctor
+          python run.py companion rocket
+          python run.py stop
+          python run.py uninstall --yes

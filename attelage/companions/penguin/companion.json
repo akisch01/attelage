@@ -1,0 +1,12 @@
+{
+  "title": {
+    "en": "Surfing penguin",
+    "fr": "Pingouin surfeur"
+  },
+  "author": "Kokou Akpo",
+  "license": "CC-BY-4.0",
+  "speed": {
+    "working": 110,
+    "done": 120
+  }
+}
