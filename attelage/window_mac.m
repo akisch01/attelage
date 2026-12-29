@@ -1,6 +1,6 @@
 // The companion's window on macOS. Compiled on the user's machine by `attelage install`.
 // Settings: ATTELAGE_SHEET, ATTELAGE_ZOOM, ATTELAGE_POSITION ("x y"). No arguments: Cocoa would take them for files to open.
-// Input, one per line:  show <row> <ms> | sheet <path> | zoom <n> | corner | menu <json>      End of input = close.
+// Input, one per line:  show <row> <ms> | badge <x,y,w,h,rrggbb;...> | sheet <path> | zoom <n> | corner | menu <json>      End of input = close.
 // Output, one per line: ready | place <x> <y> | menu <id>
 #import <Cocoa/Cocoa.h>
 #include <errno.h>
@@ -9,7 +9,9 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-enum { W = 136, H = 88, FRAMES = 8, ROWS = 5 };
+enum { W = 136, H = 88, FRAMES = 8, ROWS = 5, MAX_RECTS = 512 };
+
+typedef struct { int x, y, w, h; unsigned color; } Rect_;
 
 static NSImage *loadSheet(NSString *path) {
     NSImageRep *rep = [NSBitmapImageRep imageRepWithContentsOfFile:path];
@@ -23,7 +25,8 @@ static NSImage *loadSheet(NSString *path) {
 @interface Companion : NSView {
     NSImage *sheet;
     NSMutableData *input;
-    int row, frame_, zoom;
+    int row, frame_, zoom, rects;
+    Rect_ badge[MAX_RECTS];
     double step, elapsed;
     NSPoint grab;
 }
@@ -54,6 +57,14 @@ static NSImage *loadSheet(NSString *path) {
              fromRect:NSMakeRect(frame_ * W, (ROWS - 1 - row) * H, W, H)
             operation:NSCompositingOperationSourceOver
              fraction:1.0];
+    for (int i = 0; i < rects; i++) {  // the agent counter; Cocoa counts from the bottom
+        Rect_ b = badge[i];
+        [[NSColor colorWithCalibratedRed:((b.color >> 16) & 255) / 255.0
+                                   green:((b.color >> 8) & 255) / 255.0
+                                    blue:(b.color & 255) / 255.0
+                                   alpha:1.0] set];
+        NSRectFill(NSMakeRect(b.x * zoom, (H - b.y - b.h) * zoom, b.w * zoom, b.h * zoom));
+    }
 }
 
 - (void)say:(NSString *)line {
@@ -116,6 +127,12 @@ static NSImage *loadSheet(NSString *path) {
             step = ms / 1000.0;
             frame_ = 0;
             elapsed = 0;
+        }
+    } else if ([order isEqualToString:@"badge"]) {
+        rects = 0;
+        for (NSString *part in [rest componentsSeparatedByString:@";"]) {
+            Rect_ b;
+            if (rects < MAX_RECTS && sscanf([part UTF8String], "%d,%d,%d,%d,%x", &b.x, &b.y, &b.w, &b.h, &b.color) == 5) badge[rects++] = b;
         }
     } else if ([order isEqualToString:@"sheet"]) {
         NSImage *s = loadSheet(rest);

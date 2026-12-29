@@ -4,9 +4,8 @@ import json
 import os
 import re
 import shutil
-import subprocess
 
-from . import paths
+from . import paths, versions
 from .i18n import _
 from .paths import HOME
 
@@ -15,6 +14,10 @@ OURS = re.compile(r"(attelage|anecocher|ane-cocher)[\\/]+hook\.py", re.I)  # the
 
 class Refused(Exception):
     pass
+
+
+class TooOld(Refused):
+    """This version of the CLI cannot run our hooks."""
 
 
 # ---------------------------------------------------------------- JSON files that belong to the user
@@ -116,12 +119,42 @@ class Agent:
     folders = ()
     events = ()
     note = None
+    need = None  # oldest version that can run our hooks, when its makers tell
+    _version = False
 
     def path(self):
         raise NotImplementedError
 
     def found(self):
         return any(map(shutil.which, self.programs)) or any(map(os.path.isdir, self.folders))
+
+    def version(self):
+        """The installed version, or None if unknown. Asked once: it starts the CLI."""
+        if self._version is False:
+            exe = versions.program(self)
+            self._version = versions.of(exe) if exe else None
+        return self._version
+
+    def forget_version(self):
+        self._version = False
+
+    def check_version(self):
+        v = self.version()
+        if v and self.need and v < self.need:
+            raise TooOld(_("{name} {v} is too old (needs {need}). Run: attelage update", name=self.label,
+                           v=versions.text(v), need=versions.text(self.need)))
+
+    def trouble(self):
+        """What a change of version broke: "old", "reconnect", "new", or None."""
+        try:
+            before, after, _d = self.plan(True)
+        except TooOld:
+            return "old"
+        except (Refused, OSError):
+            return None
+        if before != after:
+            return "reconnect"
+        return "new" if versions.untested(self.name, self.version()) else None
 
     def handler(self, event):
         raise NotImplementedError
@@ -149,6 +182,8 @@ class Agent:
 
     # what the installer uses: bytes in, bytes out (None = no file)
     def plan(self, install):
+        if install:
+            self.check_version()
         raw, d = read(self.path())
         new = self.add(d) if install else self.remove(d)
         if new == d:
@@ -170,6 +205,8 @@ class OwnFile(Agent):
         raise NotImplementedError
 
     def plan(self, install):
+        if install:
+            self.check_version()
         try:
             with open(self.path(), "rb") as f:
                 raw = f.read()
@@ -194,25 +231,16 @@ class Claude(Agent):
     def __init__(self):
         self.root = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude")
         self.folders = (self.root,)
-        self._oldest = False
 
     def path(self):
         return os.path.realpath(os.path.join(self.root, "settings.json"))
 
-    def oldest(self):
+    def version(self):
         """The oldest version in use, among the terminal, the VS Code extension and the desktop app. None if unknown."""
-        if self._oldest is not False:
-            return self._oldest
-        found = []
-        exe = shutil.which("claude")
-        if exe:
-            try:
-                out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL).stdout
-                m = re.search(r"(\d+)\.(\d+)\.(\d+)", out or "")
-                if m:
-                    found.append(tuple(map(int, m.groups())))
-            except (OSError, subprocess.SubprocessError):
-                pass
+        if self._version is not False:
+            return self._version
+        v = super().version()
+        found = [v] if v else []
         app = os.environ.get("APPDATA", "") if paths.WIN else os.path.join(HOME, *(("Library", "Application Support") if paths.MAC else (".config",)))
         for folder, pattern in ((os.path.join(HOME, ".vscode", "extensions"), r"anthropic\.claude-code-(\d+)\.(\d+)\.(\d+)"),
                                 (os.path.join(app, "Claude", "claude-code"), r"(\d+)\.(\d+)\.(\d+)")):
@@ -222,24 +250,17 @@ class Claude(Agent):
                 continue
             if v:
                 found.append(max(v))
-        self._oldest = min(found) if found else None
-        return self._oldest
+        self._version = min(found) if found else None
+        return self._version
 
     def wanted(self):
         # An event unknown to an older version could make it reject the whole settings file.
-        v = self.oldest()
+        v = self.version()
         return [e for e in self.events if e[0] != "Interrupt" or (v and v >= self.need_interrupt)]
 
     def handler(self, event):
         # No shell at all, and in the background: Claude Code never waits for it.
         return {"type": "command", "command": paths.python(), "args": ["-I", "-S", paths.HOOK, "claude"], "async": True, "timeout": 5}
-
-    def add(self, d):
-        v = self.oldest()
-        if v and v < self.need:
-            raise Refused(_("Claude Code {v} is too old (needs {need}). Update it, then run install again.",
-                            v=".".join(map(str, v)), need=".".join(map(str, self.need))))
-        return super().add(d)
 
     def warnings(self, d):
         w = super().warnings(d)
@@ -340,6 +361,7 @@ class Cortex(Agent):
 
 class OpenCode(OwnFile):
     name, label, programs = "opencode", "OpenCode", ("opencode",)
+    need = (1, 18, 29)  # first version that accepts a plugin file made for both formats
 
     def __init__(self):
         self.root = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "opencode")

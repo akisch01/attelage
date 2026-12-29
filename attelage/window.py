@@ -81,7 +81,7 @@ class Windows:
     def no_background(self):
         pass
 
-    def cut(self, row, frame, zoom):
+    def cut(self, row, frame, zoom, badge):
         pass
 
     def front(self):
@@ -178,10 +178,13 @@ class Linux:
         for w in windows:
             self.x.XSetWindowBackgroundPixmap(self.d, w, 0)
 
-    def cut(self, row, frame, zoom):
+    def cut(self, row, frame, zoom, badge):
         runs = self.runs[row, frame]
         r = (self.Rect * len(runs))(*[(x * zoom, y * zoom, n * zoom, zoom) for x, y, n in runs])
+        extra = (self.Rect * len(badge))(*[(x * zoom, y * zoom, w * zoom, h * zoom) for x, y, w, h, _c in badge])
         self.ext.XShapeCombineRectangles(self.d, self.window, 0, 0, 0, r, len(runs), 0, 3)
+        if badge:
+            self.ext.XShapeCombineRectangles(self.d, self.window, 0, 0, 0, extra, len(badge), 1, 0)  # 1 = union, any order
         self.x.XFlush(self.d)
 
     def front(self):
@@ -205,7 +208,7 @@ def run_tk(core):
     canvas = tk.Canvas(root, bg=system.background, bd=0, highlightthickness=0, cursor="fleur")
     picture = canvas.create_image(0, 0, anchor="nw")
     canvas.pack()
-    v = {"frame": 0, "state": "idle", "pos": [0, 0], "grab": None, "zoom": 0, "sheet": None, "menu": None}
+    v = {"frame": 0, "state": "idle", "pos": [0, 0], "grab": None, "zoom": 0, "sheet": None, "menu": None, "badge": []}
     images = {}
 
     def place(x, y):
@@ -236,15 +239,23 @@ def run_tk(core):
                 images[row, i] = p
         if not first:
             place(right - WIDTH * z, bottom - HEIGHT * z)
+            count()
             system.no_background()
             draw()
             core.save(position=v["pos"])
+
+    def count():
+        """Draws the agent counter over the picture."""
+        canvas.delete("badge")
+        z = v["zoom"]
+        for x, y, w, h, color in v["badge"]:
+            canvas.create_rectangle(x * z, y * z, (x + w) * z, (y + h) * z, fill=color, width=0, tags="badge")
 
     def draw():
         row = STATES.index(v["state"])
         canvas.itemconfigure(picture, image=images[row, v["frame"]])
         root.update_idletasks()
-        system.cut(row, v["frame"], v["zoom"])
+        system.cut(row, v["frame"], v["zoom"], v["badge"])
 
     # --- mouse: drag to move, right-click for the menu
     def press(e):
@@ -301,8 +312,14 @@ def run_tk(core):
             core.corner = False
             corner()
             core.save(position=v["pos"])
+        counted = core.badge != v["badge"]
+        if counted:
+            v["badge"] = core.badge
+            count()
         if core.state != v["state"]:
             v["state"], v["frame"] = core.state, 0
+            draw()
+        elif counted:
             draw()
         root.after(60, listen)
 
@@ -344,7 +361,7 @@ def run_mac(core):
     env = dict(os.environ, ATTELAGE_SHEET=core.companion.sheet, ATTELAGE_ZOOM=str(core.config["zoom"]),
                ATTELAGE_POSITION="%d %d" % tuple(pos) if pos else "")
     p = subprocess.Popen([paths.MAC_WINDOW], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
-    shown, refresh, rest, ready = None, 0, b"", False
+    shown, counted, refresh, rest, ready = None, [], 0, b"", False
 
     def say(*words):
         p.stdin.write((" ".join(map(str, words)) + "\n").encode("utf-8"))
@@ -383,6 +400,9 @@ def run_mac(core):
             if touched:
                 shown = core.state
                 say("show", STATES.index(shown), core.companion.speed[shown])
+            if core.badge != counted:
+                counted, touched = core.badge, True
+                say("badge", ";".join("%d,%d,%d,%d,%s" % (x, y, w, h, color[1:]) for x, y, w, h, color in counted))
             # The menu must be ready before the click: refreshed on every change, and every 5 s for the durations.
             now = time.monotonic()
             if touched or now >= refresh:

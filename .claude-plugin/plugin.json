@@ -1,6 +1,6 @@
 {
   "name": "attelage",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Animated desktop companions that show what your AI coding CLIs are doing, and call you when they need you.",
   "author": { "name": "Kokou Akpo", "url": "https://github.com/akisch01" },
   "homepage": "https://github.com/akisch01/attelage",

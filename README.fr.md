@@ -46,6 +46,23 @@ L'installateur fait sa propre copie : tu peux ensuite supprimer le dossier.
 /attelage:setup
 ```
 
+## Plusieurs agents en même temps
+
+Le compagnon joue l'état le plus urgent : **il t'attend, puis erreur, puis terminé, puis au travail**. Dès deux agents occupés, des étiquettes les comptent au-dessus de lui :
+
+| Étiquette | Sens |
+|---|---|
+| Jaune `?` | agents qui t'attendent |
+| Rouge `!` | agents arrêtés par une erreur |
+| Verte `✓` | agents qui viennent de finir |
+| Bleue `▶` | agents au travail |
+
+Un agent au repos ne compte pas. Un clic droit montre chacun, avec son projet et sa durée. Pour cacher les étiquettes : `attelage config counter off`.
+
+## Versions
+
+Les outils changent vite, et une nouvelle version peut casser un branchement. `attelage versions` dit où en est chacun, et `attelage update` répare ce qui doit l'être, en demandant avant chaque étape. Tant qu'il est ouvert, le compagnon surveille aussi les versions installées et te prévient.
+
 ## Commandes
 
 | Commande | Effet |
@@ -55,7 +72,9 @@ L'installateur fait sa propre copie : tu peux ensuite supprimer le dossier.
 | `attelage demo` | Montre les cinq états. |
 | `attelage status` | Sessions en cours et outils branchés. |
 | `attelage stats` | Temps de travail de tes agents, par outil et par projet. |
-| `attelage config [nom] [valeur]` | Réglages : `notifications`, `notify_after` (secondes), `sound`, `zoom`, `language`, `history`, `autostart`. |
+| `attelage versions` | Version installée et dernière version de chaque outil, et si Attelage marche avec (`--offline` pour ne pas chercher en ligne). |
+| `attelage update` | Met à jour Attelage, les outils que tu acceptes, et leurs branchements. |
+| `attelage config [nom] [valeur]` | Réglages : `notifications`, `notify_after` (secondes), `sound`, `counter`, `zoom`, `language`, `history`, `autostart`. |
 | `attelage doctor` | Vérifie que tout marche. |
 | `attelage uninstall` | Retire tout et rend tes fichiers. |
 

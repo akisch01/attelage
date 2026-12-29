@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "ci/**"]
   pull_request:
 
 permissions:
@@ -32,13 +32,21 @@ jobs:
       - name: Virtual screen
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update && sudo apt-get install -y xvfb
+          sudo apt-get update && sudo apt-get install -y xvfb imagemagick
           Xvfb :99 -screen 0 1280x800x24 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
       - name: Install, open the window, check, uninstall
         run: |
           python run.py install --yes --agents claude,codex --companion cat
           python run.py doctor
+          python run.py versions
+          python tools/check_agents.py "screenshot-$RUNNER_OS-${{ matrix.python }}.png"
           python run.py companion rocket
           python run.py stop
           python run.py uninstall --yes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-${{ matrix.os }}-${{ matrix.python }}
+          path: screenshot-*.png
+          if-no-files-found: ignore

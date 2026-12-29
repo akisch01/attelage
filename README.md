@@ -55,6 +55,23 @@ The installer makes its own copy: you can delete the folder afterwards. With pip
 
 Change yours from the right-click menu, or with `attelage companion cat`. You can also [draw your own](docs/creating-a-companion.md).
 
+## Several agents at once
+
+The companion plays the most urgent state: **waiting for you, then error, then done, then working**. From two busy agents up, tags count them above it:
+
+| Tag | Meaning |
+|---|---|
+| Yellow `?` | agents that wait for you |
+| Red `!` | agents stopped by an error |
+| Green `✓` | agents that have just finished |
+| Blue `▶` | agents at work |
+
+An agent at rest does not count. Right-click to see each one, with its project and its time. To hide the tags: `attelage config counter off`.
+
+## Versions
+
+CLIs change fast, and a new version can break a connection. `attelage versions` tells where each one stands, and `attelage update` fixes what needs it, asking before each step. While it is open, the companion also watches the installed versions and warns you.
+
 ## Commands
 
 | Command | What it does |
@@ -64,7 +81,9 @@ Change yours from the right-click menu, or with `attelage companion cat`. You ca
 | `attelage demo` | Shows the five states. |
 | `attelage status` | Sessions in progress and connected CLIs (`--json` for scripts). |
 | `attelage stats` | How long your agents worked, by tool and by project. |
-| `attelage config [name] [value]` | Settings: `notifications`, `notify_after` (seconds), `sound`, `zoom`, `language`, `history`, `autostart`. |
+| `attelage versions` | Installed and latest version of each CLI, and whether Attelage works with it (`--offline` to skip the lookup). |
+| `attelage update` | Updates Attelage, the CLIs you agree to, and their connections. |
+| `attelage config [name] [value]` | Settings: `notifications`, `notify_after` (seconds), `sound`, `counter`, `zoom`, `language`, `history`, `autostart`. |
 | `attelage doctor` | Checks that everything works. |
 | `attelage uninstall` | Removes everything and restores your files. |
 
@@ -78,11 +97,11 @@ If `attelage` alone is not found, use the full command that the installer prints
 | Codex CLI | ✓ | ✓ | ✓ | no | 0.180.0, except approvals |
 | Gemini CLI | ✓ | ✓ | ✓ | tools only | 0.74.1 |
 | GitHub Copilot CLI | ✓ | ✓ | ✓ | ✓ | 1.0.129 |
-| OpenCode | ✓ | ✓ | ✓ | ✓ | 1.19.6 |
-| Snowflake Cortex Code | ✓ | ✓ | ✓ | some tools | not yet, from its documentation |
+| OpenCode | ✓ | ✓ | ✓ | ✓ | 1.19.6; 2.6.7 on Windows |
+| Snowflake Cortex Code | ✓ | ✓ | ✓ | some tools | in daily use on Windows |
 | Antigravity | ✓ | no | ✓ | ✓ | not yet, from its documentation |
 
-These checks were made on Linux. Details and limits: [how it works](docs/how-it-works.md). Your favorite CLI is missing? [Tell us](https://github.com/akisch01/attelage/issues).
+Unless noted, these checks were made on Linux. Details and limits: [how it works](docs/how-it-works.md). Your favorite CLI is missing? [Tell us](https://github.com/akisch01/attelage/issues).
 
 ## License
 

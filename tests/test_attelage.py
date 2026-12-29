@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from attelage import agents, companions, hook, i18n, paths, state  # noqa: E402
+from attelage import agents, badge, companions, hook, i18n, paths, state, versions  # noqa: E402
 
 
 class States(unittest.TestCase):
@@ -83,7 +83,126 @@ class States(unittest.TestCase):
         self.assertIsNone(self.news)
 
 
+    def test_counts_busy_agents_only(self):
+        self.send("prompt", s="1")
+        self.assertEqual(badge.rectangles(self.t.counts(self.now)), [], "one agent: no counter")
+        self.send("prompt", s="2", agent="codex")
+        self.send("prompt", s="3", agent="cortex")
+        self.send("ask", s="3", agent="cortex")
+        self.assertEqual(self.t.counts(self.now), [("waiting", 1), ("working", 2)])
+        self.assertTrue(badge.rectangles(self.t.counts(self.now)))
+        self.send("done", s="1")
+        self.now += state.PARTY + 1
+        self.assertEqual(self.t.counts(self.now), [("waiting", 1), ("working", 1)], "a finished agent leaves the count")
+
+    def test_old_sessions_are_dropped(self):
+        self.send("prompt", s="1")
+        self.send("prompt", s="2", after=state.FORGET_SESSION + 1)
+        self.assertEqual(list(self.t.sessions), ["2"])
+
+
+class Badge(unittest.TestCase):
+    def test_fits_above_the_drawing(self):
+        self.assertEqual(set(badge.COLORS), set(state.PRIORITY))
+        r = badge.rectangles([(s, 1000) for s in state.PRIORITY])
+        self.assertTrue(all(x >= 0 and y >= 0 and x + w <= companions.WIDTH and y + h <= companions.HEIGHT for x, y, w, h, _c in r))
+        self.assertLess(len(r), 512)  # MAX_RECTS in window_mac.m
+
+
+class Versions(unittest.TestCase):
+    def test_reads_what_clis_print(self):
+        for said, v in (("2.1.358 (Claude Code)", (2, 1, 358)), ("codex-cli 0.180.0", (0, 180, 0)), ("v2.6.7\n", (2, 6, 7)),
+                        ("GitHub Copilot CLI 1.0.129.", (1, 0, 129)), ("error", None), ("", None)):
+            self.assertEqual(versions.parse(said), v)
+
+    def test_every_cli_is_known(self):
+        self.assertEqual(set(versions.KNOWN), set(agents.BY_NAME))
+        self.assertTrue(versions.untested("opencode", (3, 0, 0)))
+        self.assertFalse(versions.untested("opencode", (2, 99, 0)))
+        self.assertFalse(versions.untested("cortex", (3, 0, 0)))
+
+    def test_opencode_2_is_looked_up_in_its_own_package(self):
+        asked = []
+
+        def fetch(url, timeout=8):
+            asked.append(url)
+            return b'{"version": "2.9.9"}'
+        with mock.patch.object(versions, "fetch", fetch):
+            self.assertEqual(versions.latest("opencode", (2, 6, 7)), (2, 9, 9))
+            versions.latest("opencode", (1, 19, 6))
+            self.assertIsNone(versions.latest("cortex", (1, 0, 0)))
+        self.assertEqual([u.split("/")[-2] for u in asked], ["@opencode%2Fcli", "opencode-ai"])
+        with mock.patch.object(versions, "fetch", side_effect=OSError):
+            self.assertIsNone(versions.latest("codex"))
+
+    def test_npm_is_used_only_for_what_npm_installed(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(versions.shutil, "which", lambda n: "/bin/" + n):
+            exe = os.path.join(d, "gemini")
+            self.assertIsNone(versions.update_command("gemini", exe))
+            os.makedirs(os.path.join(d, "node_modules", "@google", "gemini-cli"))
+            self.assertEqual(versions.update_command("gemini", exe), ["/bin/npm", "install", "-g", "@google/gemini-cli@latest"])
+        self.assertEqual(versions.update_command("opencode", "x"), ["x", "upgrade"])
+
+    def test_watcher_follows_an_update(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = os.path.join(d, "opencode")
+            a, said, now = agents.OpenCode(), [], {"v": None}
+
+            def become(v):
+                now["v"] = v
+                with open(exe, "a") as f:
+                    f.write("x")
+            with mock.patch.object(versions, "program", lambda _a: exe), mock.patch.object(versions, "of", lambda _e: now["v"]), \
+                    mock.patch.object(a, "path", lambda: os.path.join(d, "attelage.js")):
+                become((1, 19, 6))
+                with open(a.path(), "wb") as f:
+                    f.write(a.content())
+                w = versions.Watcher([a], lambda _a, kind, v: said.append((kind, v)), os.path.join(d, "versions.json"))
+                w.look()
+                self.assertEqual((said, w.problems), ([], {}))
+                become((3, 0, 0))
+                w.look()
+                w.look()
+                self.assertEqual(said, [("new", (3, 0, 0))], "told once")
+                become((1, 2, 0))
+                w.look()
+                self.assertEqual(said[1:], [("old", (1, 2, 0))])
+                # Another start of the companion does not repeat it, but the menu still shows it.
+                b = agents.OpenCode()
+                with mock.patch.object(b, "path", a.path):
+                    w = versions.Watcher([b], lambda *x: said.append(x), w.file)
+                    w.look()
+                self.assertEqual((len(said), list(w.problems)), (2, ["opencode"]))
+                become((2, 6, 7))
+                w.look()
+                self.assertEqual(w.problems, {})
+
+    def test_an_outdated_connection_is_noticed(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = agents.Claude()
+            path = os.path.join(d, "settings.json")
+            with mock.patch.object(a, "path", lambda: path):
+                a._version = (2, 1, 200)
+                with open(path, "wb") as f:
+                    f.write(a.plan(True)[1])
+                self.assertIsNone(a.trouble())
+                a._version = (2, 1, 358)
+                self.assertEqual(a.trouble(), "reconnect")
+                a._version = (2, 0, 1)
+                self.assertEqual(a.trouble(), "old")
+
+
 class Hook(unittest.TestCase):
+    def test_cortex_is_not_counted_twice(self):
+        d = {"hook_event_name": "UserPromptSubmit", "session_id": "s"}
+        self.assertIsNone(hook.translate("claude", d, None, {"CORTEX_SESSION_ID": "s"}))
+        self.assertEqual(hook.translate("cortex", d, None, {"CORTEX_SESSION_ID": "s"})[0], "prompt")
+
+    def test_t3_code_answers_permissions_itself(self):
+        env = {"T3CODE_THREAD_ID": "t"}
+        self.assertIsNone(hook.translate("claude", {"hook_event_name": "PermissionRequest"}, None, env))
+        self.assertEqual(hook.translate("claude", {"hook_event_name": "PreToolUse", "tool_name": "AskUserQuestion"}, None, env)[0], "ask")
+
     def test_translations(self):
         t = hook.translate
         self.assertEqual(t("claude", {"hook_event_name": "Stop", "session_id": "s"})[0], "done")
@@ -150,7 +269,7 @@ class Adapters(unittest.TestCase):
             for original in (None, json.dumps(mine, indent=4, ensure_ascii=False).replace("\n", "\r\n").encode()):
                 if isinstance(a, agents.OwnFile) and original:
                     continue
-                with self.subTest(a.name, original=bool(original)), mock.patch.object(agents.Claude, "oldest", lambda s: (9, 0, 0)):
+                with self.subTest(a.name, original=bool(original)), mock.patch.object(type(a), "version", lambda s: (9, 0, 0)):
                     path = self.in_temp(a, original)
                     before, after, _d = a.plan(True)
                     self.assertEqual(before, original)
@@ -181,11 +300,11 @@ class Adapters(unittest.TestCase):
     def test_old_claude_code_never_sees_new_events(self):
         a = agents.Claude()
         for version, there in (((2, 1, 200), False), (None, False), ((2, 1, 335), True)):
-            a._oldest = version
+            a._version = version
             self.assertEqual("Interrupt" in a.add({})["hooks"], there)
-        a._oldest = (2, 0, 0)
+        a._version = (2, 0, 0)
         with self.assertRaises(agents.Refused):
-            a.add({})
+            a.plan(True)
 
 
 class Companions(unittest.TestCase):

@@ -37,9 +37,13 @@ def failed(r):
                 or (isinstance(code, int) and code != 0))
 
 
-def translate(agent, d, event=None):
+def translate(agent, d, event=None, env=()):
     """Turns a CLI's own payload into (event, session, subagent, key, folder), or None if it says nothing useful."""
     name = event or d.get("hook_event_name") or d.get("hookEventName")
+    if agent == "claude" and "CORTEX_SESSION_ID" in env:
+        return None  # Cortex Code also runs the hooks of ~/.claude/settings.json: its own hook already told us
+    if "T3CODE_THREAD_ID" in env and name in ("PermissionRequest", "Notification"):
+        return None  # T3 Code answers permissions itself: only real questions wait for the user
     e = EVENTS.get(agent, {}).get(name)
     if not e or d.get("is_interrupt"):
         return None
@@ -80,7 +84,7 @@ def main(agent, event=None):
     import json
     import re
     import socket
-    m = translate(agent, json.loads(raw), event)
+    m = translate(agent, json.loads(raw), event, os.environ)
     if not m:
         return
 

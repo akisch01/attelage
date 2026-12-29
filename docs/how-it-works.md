@@ -23,6 +23,22 @@ A packet holds the CLI, the event, the project folder's name, the time, and fing
 
 No CLI says when you approve a request, so the companion keeps looking at you until the approved tool finishes.
 
+## Several agents
+
+Each session is followed on its own. The animation shows the most urgent state among them: waiting, error, done, working. When two or more are busy, the counter shows how many are in each state. A session leaves the count when it rests: 10 seconds after it is done, or 15 minutes after its last news if its terminal was closed at work.
+
+## Versions
+
+Each adapter knows the oldest version it can work with. The companion looks once a minute whether the program of a connected CLI changed (its path, date and size), and asks its version only then. It never changes your files by itself: it tells you, and `attelage update` shows the diff.
+
+| Situation | What Attelage does |
+|---|---|
+| Too old | Refuses to connect it, and offers to update it |
+| Connection made for another version | Asks you to run `attelage update` |
+| New major version, never checked | Connects it, and says so |
+
+`attelage update` never moves OpenCode from 1.x to 2.x: that is your choice, with `opencode upgrade --major`.
+
 ## Each CLI
 
 | CLI | File | Notes |
@@ -32,8 +48,8 @@ No CLI says when you approve a request, so the companion keeps looking at you un
 | Gemini CLI | `~/.gemini/settings.json` | Gemini waits for the hook. |
 | Antigravity | `~/.gemini/config/hooks.json` | No "waiting" state: the only event that could tell also decides permissions, and Attelage must not answer in your place. |
 | Copilot CLI | `~/.copilot/hooks/attelage.json` | A file of its own. |
-| Cortex Code | `~/.snowflake/cortex/hooks.json` | No event for failures or interruptions. The CLI may also read `~/.claude/settings.json`. |
-| OpenCode | `~/.config/opencode/plugins/attelage.js` | A small plugin, a file of its own. |
+| Cortex Code | `~/.snowflake/cortex/hooks.json` | No event for failures or interruptions. The CLI also runs the hooks of `~/.claude/settings.json`: the Claude Code hook ignores them, so that it counts once. |
+| OpenCode | `~/.config/opencode/plugins/attelage.js` | A small plugin, a file of its own, for OpenCode 2.x and 1.x (1.18.29 or newer). |
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME` and `XDG_CONFIG_HOME` are respected. A CLI running inside WSL cannot reach a companion installed on Windows: install Attelage inside WSL too.
 

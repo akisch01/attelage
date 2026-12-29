@@ -20,7 +20,7 @@ USER_COMPANIONS = os.path.join(DATA, "companions")
 
 DEFAULTS = {
     "companion": "donkey", "zoom": 0, "position": None, "language": "auto",
-    "notifications": True, "notify_after": 30, "sound": False, "history": True,
+    "notifications": True, "notify_after": 30, "sound": False, "history": True, "counter": True,
 }
 
 

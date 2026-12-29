@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from . import __version__, agents, autostart, companions, paths
+from . import __version__, agents, autostart, companions, paths, versions
 from .core import WORDS
 from .i18n import _, duration, language, set_language
 from .paths import MAC, WIN
@@ -255,9 +255,19 @@ def install(o):
         if MAC:
             compile_mac(paths.MAC_WINDOW + ".new")
     agreed, refused, connected = [], False, []
+    versions.together(lambda a: a.version(), chosen)  # remembered: each CLI is started once
     for a in chosen:
         try:
-            before, after, data = a.plan(True)
+            try:
+                before, after, data = a.plan(True)
+            except agents.TooOld as e:
+                # Updating a CLI is the user's decision: --yes only covers our own changes.
+                if o.dry_run or o.yes or not offer_update(a, str(e)):
+                    raise
+                before, after, data = a.plan(True)
+            if versions.untested(a.name, a.version()):
+                print(_("{name} {v} is newer than what Attelage was checked with. It should work; if not: attelage update",
+                        name=a.label, v=versions.text(a.version())))
             for w in a.warnings(data):
                 print(w)
         except agents.Refused as e:
@@ -311,8 +321,106 @@ def install(o):
     if not o.no_start:
         start()
     print("\n" + _("Commands:"))
-    for c in ("start", "stop", "companion", "demo", "status", "uninstall"):
+    for c in ("start", "stop", "companion", "demo", "status", "versions", "update", "uninstall"):
         print("  %s %s" % (name, c))
+
+
+# ---------------------------------------------------------------- versions
+def busy(a):
+    return any(r["agent"].startswith(a.label) for r in (running() or {}).get("sessions", []))
+
+
+def update_cli(a):
+    """Runs the CLI's own update command. Returns True if its version changed."""
+    exe = versions.program(a)
+    cmd = versions.update_command(a.name, exe) if exe else None
+    if not cmd:
+        print(_("{name}: update it the way you installed it.", name=a.label))
+        return False
+    if busy(a):
+        print(_("{name}: in use right now. Close its sessions, then run: attelage update", name=a.label))
+        return False
+    print("> " + " ".join([os.path.basename(cmd[0])] + cmd[1:]), flush=True)
+    before = a.version()
+    try:
+        code = subprocess.run(cmd, cwd=paths.HOME, timeout=900).returncode
+    except (OSError, subprocess.SubprocessError) as e:
+        code = e
+    a.forget_version()
+    if code:
+        print(_("{name}: the update failed ({why}).", name=a.label, why=code))
+    elif a.version() != before:
+        print("%s: %s -> %s" % (a.label, versions.text(before), versions.text(a.version())))
+    return a.version() != before
+
+
+def offer_update(a, why):
+    print(why)
+    return bool(ask(_("{name}: update it now?", name=a.label), False) and update_cli(a))
+
+
+def show_versions(o):
+    found = [a for a in agents.ALL if a.found()]
+    versions.together(lambda a: a.version(), found)
+    newest = {} if o.offline else versions.together(lambda a: versions.latest(a.name, a.version()), found)
+    own = None if o.offline else versions.latest_attelage()
+    here = versions.parse(__version__)
+    rows = [("Attelage", __version__, versions.text(own) if own else "-", _("update available") if own and own > here else "ok")]
+    for a in found:
+        v, last = a.version(), newest.get(a)
+        kind = a.trouble() if a.connected() else None
+        note = (_("version unknown") if not v else _("not connected") if not a.connected() else _("too old, needs {need}", need=versions.text(a.need)) if kind == "old"
+                else _("connection to refresh") if kind == "reconnect" else _("newer than checked") if kind == "new"
+                else _("update available") if last and v < last else "ok")
+        rows.append((a.label, versions.text(v), versions.text(last) if last else "-", note))
+    print("  %-24s %-12s %-12s" % ("", _("installed"), _("latest")))
+    for r in rows:
+        print("  %-24s %-12s %-12s %s" % r)
+    if any(r[3] not in ("ok", _("not connected"), _("version unknown")) for r in rows):
+        print("\n" + _("To fix or update: attelage update"))
+
+
+def download(target):
+    """Unpacks the current version of Attelage from GitHub. Returns its folder."""
+    import io
+    import zipfile
+    data = versions.fetch("https://codeload.github.com/%s/zip/refs/heads/main" % versions.REPOSITORY, 60)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        z.extractall(target)
+    return os.path.join(target, os.listdir(target)[0])
+
+
+def update(o):
+    """Attelage first, since a new CLI often needs a new Attelage; then the CLIs; then our connections."""
+    if not o.agents and not o.connect_only:
+        own = versions.latest_attelage()
+        if own is None:
+            print(_("Attelage: could not reach GitHub, this step is skipped."))
+        elif own > versions.parse(__version__) and ask("Attelage %s -> %s: %s" % (__version__, versions.text(own), _("install it?")), o.yes):
+            import tempfile
+            with tempfile.TemporaryDirectory() as d:
+                try:
+                    folder = download(d)
+                except (OSError, ValueError) as e:
+                    raise Stop(_("The download failed: {why}", why=e))
+                sys.stdout.flush()
+                return subprocess.run([sys.executable, "-I", os.path.join(folder, "run.py"), "update", "--connect-only"]
+                                      + (["--yes"] if o.yes else []), cwd=paths.HOME).returncode
+    chosen = [a for a in pick_agents(o.agents) if a.found() and (o.agents or a.connected())]
+    if not chosen:
+        raise Stop(_("No connected CLI. Run: attelage install"))
+    versions.together(lambda a: a.version(), chosen)
+    newest = versions.together(lambda a: versions.latest(a.name, a.version()), chosen)
+    for a in chosen:
+        v, last = a.version(), newest.get(a)
+        old = bool(v and a.need and v < a.need)
+        if not v or not (old or (last and v < last)):
+            continue
+        question = "%s %s%s: %s" % (a.label, versions.text(v), " -> " + versions.text(last) if last else "", _("update it now?"))
+        if ask(question, o.yes):
+            update_cli(a)
+    print("\n" + _("Checking the connections..."))
+    install(argparse.Namespace(agents=",".join(a.name for a in chosen), companion=None, yes=o.yes, dry_run=False, no_start=False))
 
 
 def uninstall(o):
@@ -416,6 +524,8 @@ def status(o):
     print("Attelage %s: %s" % (__version__, _("running") if s else _("stopped")))
     for r in (s or {}).get("sessions", []):
         print("  %s%s: %s, %s" % (r["agent"], " · " + r["project"] if r["project"] else "", _(WORDS[r["state"]]).lower(), duration(r["seconds"])))
+    for p in (s or {}).get("problems", []):
+        print("  ! " + p)
     list_agents(o)
 
 
@@ -493,17 +603,26 @@ def doctor(o):
     except Stop as e:
         check("window", False, str(e))
     installed = os.path.isfile(paths.HOOK)
+    versions.together(lambda a: a.version(), [a for a in agents.ALL if a.found()])
     check("installed in %s" % paths.DATA, installed)
     for a in agents.ALL:
         if a.found():
             on = a.connected()  # leaving a CLI out is a choice, not a problem
-            print("[%s] %s: %s" % ("ok" if on else "--", a.label, a.path() if on else "attelage install --agents " + a.name))
+            v = " " + versions.text(a.version()) if a.version() else ""
+            kind = a.trouble() if on else None
+            if kind in ("old", "reconnect"):
+                check(a.label + v, False, _("too old, needs {need}", need=versions.text(a.need)) + ": attelage update" if kind == "old" else "attelage update")
+            else:
+                print("[%s] %s%s: %s" % ("ok" if on else "--", a.label, v, a.path() if on else "attelage install --agents " + a.name))
     s = running()
     check("companion running", bool(s), "attelage start")
     if s and installed:
         # A real round trip through the hook, with a session of our own that ends right away.
+        # Launched from Cortex Code or T3 Code, it must not be taken for one of their own events.
+        env = {k: v for k, v in os.environ.items() if k not in ("CORTEX_SESSION_ID", "T3CODE_THREAD_ID")}
+
         def fire(event):
-            subprocess.run([paths.python(), "-I", "-S", paths.HOOK, "claude"], timeout=20,
+            subprocess.run([paths.python(), "-I", "-S", paths.HOOK, "claude"], timeout=20, env=env,
                            input=json.dumps({"hook_event_name": event, "session_id": "doctor", "cwd": "/doctor"}).encode())
             time.sleep(0.3)
         began = time.time()
@@ -533,6 +652,12 @@ def parser():
     s.add_argument("--no-start", action="store_true", help="do not open the window")
     s = add("uninstall", uninstall, "remove the hooks, the companion and its files")
     s.add_argument("--yes", action="store_true", help="do not ask")
+    s = add("versions", show_versions, "installed and latest version of each CLI, and whether Attelage works with it")
+    s.add_argument("--offline", action="store_true", help="do not look up the latest versions")
+    s = add("update", update, "update Attelage, the connected CLIs that need it, and their connections")
+    s.add_argument("--agents", metavar="A,B", help="only these CLIs")
+    s.add_argument("--yes", action="store_true", help="do not ask, neither for the CLIs nor for the files")
+    s.add_argument("--connect-only", action="store_true", help=argparse.SUPPRESS)
     add("start", lambda o: start(), "open the companion")
     add("stop", lambda o: stop(), "close the companion; the hooks stay in place but do nothing")
     s = add("companion", companion, "list the companions, or change it")

@@ -7,6 +7,7 @@ HICCUP = 4              # a tool failed, but the assistant carries on
 FORGET_WORKING = 15 * 60  # no news for that long: the session was probably closed
 FORGET_ERROR = 30 * 60
 FORGET_WAITING = 2 * 3600
+FORGET_SESSION = 24 * 3600
 
 
 class Session:
@@ -42,6 +43,7 @@ class Tracker:
             return None
         s = self.sessions.get(sid)
         if s is None:
+            self.sessions = {k: v for k, v in self.sessions.items() if now - v.seen < FORGET_SESSION}
             s = self.sessions[sid] = Session(m.get("agent", ""), now)
         s.seen = now
         s.project = m.get("p") or s.project
@@ -114,6 +116,11 @@ class Tracker:
             # A fresh error comes first; an old one must not hide the sessions that are still at work.
             seen.add("old error" if state == "error" and now >= s.hiccup and now - s.since > PARTY else state)
         return next((p for p in PRIORITY if p in seen), "error" if "old error" in seen else "idle")
+
+    def counts(self, now):
+        """[(state, how many sessions)], most urgent first. Sessions at rest do not count."""
+        states = [state for state, _s in self.active(now)]
+        return [(p, states.count(p)) for p in PRIORITY if p in states]
 
     def active(self, now):
         """Sessions worth listing, most urgent first."""
