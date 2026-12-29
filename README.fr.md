@@ -5,6 +5,16 @@ Lance un prompt et passe à autre chose : ton compagnon travaille quand ton IA t
 
 <p align="center"><a href="README.md">English</a> · <a href="docs/how-it-works.md">Fonctionnement</a> · <a href="docs/creating-a-companion.md">Créer un compagnon</a> · <a href="CONTRIBUTING.md">Contribuer</a> (en anglais)</p>
 
+## En action
+
+<p align="center"><img src="assets/demo-fr.gif" alt="Deux sessions Claude Code au travail : le chat tape au clavier, s'arrête et te regarde quand l'une attend un accord, puis fait la fête quand les deux ont fini" width="860"></p>
+
+<p align="center"><sub>Le vrai Attelage à côté du vrai Claude Code, avec une tâche d'exemple, en accéléré.</sub></p>
+
+Un coup d'œil suffit pour savoir où en est ton IA :
+
+<p align="center"><img src="assets/states-fr.gif" alt="Les cinq états de l'âne : au travail, t'attend, terminé, erreur, au repos" width="860"></p>
+
 ## Pourquoi
 
 Un agent met plusieurs minutes. Tu passes à autre chose, et tu découvres en revenant qu'il attendait un « oui » depuis un quart d'heure. Attelage garde un petit personnage animé dans un coin de l'écran, au-dessus de tout le reste, branché sur les hooks officiels de tes outils. Un coup d'œil suffit.
@@ -12,7 +22,7 @@ Un agent met plusieurs minutes. Tu passes à autre chose, et tu découvres en re
 - **Un seul compagnon pour tous les outils et toutes les sessions.** Le plus urgent passe devant : attente, puis erreur, puis fin, puis travail.
 - **Des notifications utiles** : quel outil, quel projet, combien de temps. Les tâches courtes restent silencieuses.
 - **Discret.** Transparent, déplaçable, il ne prend jamais le clavier et laisse passer les clics dans ses zones vides.
-- **Privé.** Rien ne sort de ton ordinateur, aucun modèle n'est appelé, aucune télémétrie. Tes prompts et ton code ne sont ni enregistrés ni transmis.
+- **Privé.** Le compagnon ne va jamais en ligne : aucun modèle n'est appelé, aucune télémétrie. Tes prompts et ton code ne sont ni enregistrés ni transmis.
 - **Soigneux avec tes réglages.** Tu vois les changements avant, chaque fichier est sauvegardé, et la désinstallation rend les originaux.
 - **Aucune dépendance.** La bibliothèque standard de Python, et c'est tout.
 
@@ -48,6 +58,8 @@ L'installateur fait sa propre copie : tu peux ensuite supprimer le dossier.
 
 ## Plusieurs agents en même temps
 
+<p align="center"><img src="assets/agents-fr.png" alt="Deux sessions : l'une attend un accord, l'autre travaille. Au-dessus du chat, une étiquette jaune ?1 et une bleue ▶1" width="860"></p>
+
 Le compagnon joue l'état le plus urgent : **il t'attend, puis erreur, puis terminé, puis au travail**. Dès deux agents occupés, des étiquettes les comptent au-dessus de lui :
 
 | Étiquette | Sens |
@@ -57,11 +69,19 @@ Le compagnon joue l'état le plus urgent : **il t'attend, puis erreur, puis term
 | Verte `✓` | agents qui viennent de finir |
 | Bleue `▶` | agents au travail |
 
-Un agent au repos ne compte pas. Un clic droit montre chacun, avec son projet et sa durée. Pour cacher les étiquettes : `attelage config counter off`.
+Un agent au repos ne compte pas. Un clic droit montre chacun, avec son projet et sa durée :
+
+<p align="center"><img src="assets/menu-fr.png" alt="Le menu du clic droit liste les deux sessions, puis les réglages" width="420"></p>
+
+Pour cacher les étiquettes : `attelage config counter off`.
 
 ## Versions
 
-Les outils changent vite, et une nouvelle version peut casser un branchement. `attelage versions` dit où en est chacun, et `attelage update` répare ce qui doit l'être, en demandant avant chaque étape. Tant qu'il est ouvert, le compagnon surveille aussi les versions installées et te prévient.
+Les outils changent vite, et une nouvelle version peut casser un branchement. `attelage versions` dit où en est chacun, et `attelage update` répare ce qui doit l'être, en demandant avant chaque étape.
+
+<p align="center"><img src="assets/versions-fr.png" alt="attelage versions : version installée et dernière version de chaque outil, tout est ok" width="620"></p>
+
+Tant qu'il est ouvert, le compagnon surveille aussi les versions installées et te prévient.
 
 ## Commandes
 

@@ -100,6 +100,22 @@ def post(lang, name):
     frames[4].save(os.path.join(OUT, name + ".png"))
 
 
+def states(lang):
+    words = {"en": ("Working", "Waiting for you", "Done", "Error", "Idle"), "fr": ("Au travail", "T'attend", "Terminé", "Erreur", "Au repos")}[lang]
+    cw, z, frames = 290, 2, []
+    for k in range(16):
+        im = Image.new("RGB", (5 * (cw + 12) + 12, 260), NIGHT)
+        d = ImageDraw.Draw(im)
+        for row, word in enumerate(words):
+            x = 12 + row * (cw + 12)
+            card(d, (x, 12, x + cw, 248), CARDS[(0, 1, 2, 3, 0)[row]])
+            f = frame("donkey", row, k if row in (0, 2) else k // 2, z)
+            im.paste(f, (x + 9, 20), f)
+            d.text((x + cw / 2, 222), word, font=font(24), fill=WHITE, anchor="mm")
+        frames.append(im)
+    save(frames, os.path.join(OUT, "states-%s.gif" % lang), 100)
+
+
 def icon():
     im = Image.new("RGB", (1024, 1024), CARDS[0])
     f = SHEETS["donkey"].crop((W * 4, H, W * 5, H * 2)).crop((2, 14, 48, 60))
@@ -116,4 +132,6 @@ if __name__ == "__main__":
     hero()
     post("fr", "post-fr")
     post("en", "post-en")
+    states("en")
+    states("fr")
     icon()

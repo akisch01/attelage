@@ -5,6 +5,16 @@ Launch a prompt, go do something else: your companion works when your AI works, 
 
 <p align="center"><a href="README.fr.md">Français</a> · <a href="docs/how-it-works.md">How it works</a> · <a href="docs/creating-a-companion.md">Create a companion</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
+## See it work
+
+<p align="center"><img src="assets/demo-en.gif" alt="Two Claude Code sessions at work: the cat types, stops and looks at you when one needs an approval, then celebrates when both are done" width="860"></p>
+
+<p align="center"><sub>The real Attelage next to the real Claude Code, with a sample task, sped up.</sub></p>
+
+One glance tells you where your AI stands:
+
+<p align="center"><img src="assets/states-en.gif" alt="The five states of the donkey: working, waiting for you, done, error, idle" width="860"></p>
+
 ## Why
 
 Agents take minutes. You switch to something else, and come back to find that yours has been waiting for a "yes" for a quarter of an hour. Attelage keeps a small animated character in the corner of your screen, above everything else, connected to the official hooks of your CLIs. One glance is enough.
@@ -12,7 +22,7 @@ Agents take minutes. You switch to something else, and come back to find that yo
 - **One companion for every CLI and every session.** The most urgent state wins: waiting, then error, then done, then working.
 - **Notifications that say what matters**: which tool, which project, how long it took. Short tasks stay silent.
 - **Out of the way.** Transparent, draggable, never takes the keyboard, and clicks go through its empty pixels.
-- **Private.** Nothing leaves your computer, no model is called, no telemetry. Your prompts and your code are neither stored nor passed on.
+- **Private.** The companion never goes online: no model is called, no telemetry. Your prompts and your code are neither stored nor passed on.
 - **Careful with your settings.** You see the diff before any change, every file is backed up, and uninstalling gives the originals back.
 - **No dependency.** Python's standard library, and that's it.
 
@@ -57,6 +67,8 @@ Change yours from the right-click menu, or with `attelage companion cat`. You ca
 
 ## Several agents at once
 
+<p align="center"><img src="assets/agents-en.png" alt="Two sessions: one waits for an approval, the other works. Above the cat, a yellow tag ?1 and a blue tag ▶1" width="860"></p>
+
 The companion plays the most urgent state: **waiting for you, then error, then done, then working**. From two busy agents up, tags count them above it:
 
 | Tag | Meaning |
@@ -66,11 +78,19 @@ The companion plays the most urgent state: **waiting for you, then error, then d
 | Green `✓` | agents that have just finished |
 | Blue `▶` | agents at work |
 
-An agent at rest does not count. Right-click to see each one, with its project and its time. To hide the tags: `attelage config counter off`.
+An agent at rest does not count. Right-click to see each one, with its project and its time:
+
+<p align="center"><img src="assets/menu-en.png" alt="The right-click menu lists both sessions, then the settings" width="420"></p>
+
+To hide the tags: `attelage config counter off`.
 
 ## Versions
 
-CLIs change fast, and a new version can break a connection. `attelage versions` tells where each one stands, and `attelage update` fixes what needs it, asking before each step. While it is open, the companion also watches the installed versions and warns you.
+CLIs change fast, and a new version can break a connection. `attelage versions` tells where each one stands, and `attelage update` fixes what needs it, asking before each step.
+
+<p align="center"><img src="assets/versions-en.png" alt="attelage versions: installed and latest version of each CLI, all ok" width="620"></p>
+
+While it is open, the companion also watches the installed versions and warns you.
 
 ## Commands
 
